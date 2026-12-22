@@ -1,0 +1,48 @@
+name: Independent build of Trybushnyi's Lean package (v3)
+
+# Downloads the archived package from Zenodo, checks the SHA-256 printed in the paper
+# (arXiv:2611.14167, Appendix G) and on the Zenodo record, and runs the author's own checks.
+# This repository contains no third-party code.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: compile.sh --lean4checker
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Download erdos-straus-34-lean-v3.zip from Zenodo and check its SHA-256
+        run: |
+          curl -L --fail --retry 5 -o erdos-straus-34-lean-v3.zip \
+            "https://zenodo.org/records/24976623/files/erdos-straus-34-lean-v3.zip?download=1"
+          echo "ec3256cece86cc96043a8475be24cc712e0617750377d78c4db3d50ee1df38ef  erdos-straus-34-lean-v3.zip" | sha256sum -c -
+          unzip -q erdos-straus-34-lean-v3.zip
+          ls -la erdos-straus-34-lean-v3
+
+      - name: Print the audited statements (ImprovedStatementAudit.lean)
+        run: cat erdos-straus-34-lean-v3/ImprovedStatementAudit.lean
+
+      - name: Print the headline derivations (ErdosStraus/BoxA/Headline.lean)
+        run: cat erdos-straus-34-lean-v3/ErdosStraus/BoxA/Headline.lean || true
+
+      - name: Machine and toolchain
+        run: |
+          nproc; free -h; df -h .
+          cat erdos-straus-34-lean-v3/lean-toolchain
+
+      - name: Build and check (author's compile.sh --lean4checker)
+        working-directory: erdos-straus-34-lean-v3
+        run: |
+          chmod +x compile.sh
+          ./compile.sh --lean4checker
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-logs
+          path: erdos-straus-34-lean-v3/logs/
